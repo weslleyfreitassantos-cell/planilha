@@ -24,6 +24,8 @@
     .serasa-form textarea{border:1px solid #ccd3df;border-radius:9px;padding:11px 12px;font:inherit;color:inherit;width:100%;resize:vertical}
     .serasa-wide{grid-column:1/-1}
     .serasa-status{font-size:.85rem;color:#667085;margin:10px 0 0;min-height:20px}
+    .summary-slot{display:grid;margin-bottom:16px}
+    .summary-slot>.grid{grid-area:1/1;margin-bottom:0}
     @media(max-width:750px){.investment-form,.serasa-form{grid-template-columns:1fr}.investment-form button,.serasa-form button{width:100%}.serasa-wide{grid-column:auto}.investment-table,.comparison-table{min-width:680px}}
   </style>
 </head>
@@ -32,8 +34,7 @@
   <main class="wrap">
     <h1>Controle</h1>
     <p class="sub"></p>
-    <section class="grid" id="summary" aria-label="Resumo mensal"></section>
-    <section class="grid hidden" id="expenseSummary" aria-label="Resumo de gastos"></section>
+    <div class="summary-slot" id="summarySlot"><section class="grid" id="summary" aria-label="Resumo mensal"></section><section class="grid hidden" id="expenseSummary" aria-label="Resumo de gastos"></section></div>
     <div class="toolbar" id="tabs"><button id="clientsTab">Clientes</button><button class="secondary" id="expensesTab">Meus gastos</button><button class="secondary" id="serasaTab">Serasa</button><button class="secondary" id="investmentsTab">Investimentos</button></div>
     <div id="clientsArea">
     <section class="panel">
