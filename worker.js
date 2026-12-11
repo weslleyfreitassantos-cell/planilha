@@ -219,6 +219,27 @@ export default {
         return Response.json({ ok: true });
       }
     }
+    if (url.pathname === '/api/serasa') {
+      if (cookie(request) !== stored) return new Response('Unauthorized', { status: 401 });
+      if (request.method === 'GET') {
+        const data = await getSetting(env, 4);
+        return Response.json(Array.isArray(data) ? {} : data);
+      }
+      if (request.method === 'PUT') {
+        const body = await request.json();
+        const data = {
+          score: body.score === null || body.score === '' ? null : Math.max(0, Math.min(1000, Number(body.score) || 0)),
+          status: String(body.status || 'Não informado').slice(0, 40),
+          totalDebts: Math.max(0, Number(body.totalDebts) || 0),
+          openDebts: Math.max(0, Math.floor(Number(body.openDebts) || 0)),
+          nextDue: /^\d{4}-\d{2}-\d{2}$/.test(String(body.nextDue || '')) ? String(body.nextDue) : '',
+          notes: String(body.notes || '').slice(0, 2000),
+          updatedAt: new Date().toISOString().slice(0, 10)
+        };
+        await saveSetting(env, 4, data);
+        return Response.json({ ok: true, data });
+      }
+    }
     return env.ASSETS.fetch(request);
   }
 };
