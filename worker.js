@@ -19,6 +19,20 @@ async function saveSetting(env, id, value) {
     .bind(id, JSON.stringify(value)).run();
 }
 
+async function saveSettingWithBackup(env, id, value) {
+  if (id !== 5) {
+    const current = await getSetting(env, id);
+    const hasData = Array.isArray(current) ? current.length > 0 : current && typeof current === 'object' && Object.keys(current).length > 0;
+    if (hasData) {
+      const history = await getSetting(env, 5);
+      const entries = Array.isArray(history) ? history : [];
+      entries.push({ id, savedAt: new Date().toISOString(), data: current });
+      await saveSetting(env, 5, entries.slice(-50));
+    }
+  }
+  await saveSetting(env, id, value);
+}
+
 function intValue(value, fallback = 1) {
   const number = Number(value);
   return Number.isInteger(number) && number > 0 ? number : fallback;
@@ -73,7 +87,7 @@ async function advanceExpenseAfterReminder(env, expense, dueDate) {
     };
   });
 
-  if (changed) await saveSetting(env, 3, nextExpenses);
+  if (changed) await saveSettingWithBackup(env, 3, nextExpenses);
 }
 
 async function sendDueReminders(env, requestedDate) {
@@ -213,9 +227,38 @@ export default {
     if (url.pathname === '/api/items' || url.pathname === '/api/expenses') {
       if (cookie(request) !== stored) return new Response('Unauthorized', { status: 401 });
       const id = url.pathname === '/api/items' ? 1 : 3;
-      if (request.method === 'GET') return Response.json(await getSetting(env, id));
+      const current = await getSetting(env, id);
+      const records = Array.isArray(current) ? current : [];
+      if (request.method === 'GET') return Response.json(records);
       if (request.method === 'PUT') {
-        await saveSetting(env, id, await request.json());
+        const next = await request.json();
+        if (!Array.isArray(next)) return Response.json({ ok: false, error: 'invalid_records' }, { status: 400 });
+        await saveSettingWithBackup(env, id, next);
+        return Response.json({ ok: true });
+      }
+      if (request.method === 'POST') {
+        const record = await request.json();
+        if (!record || !record.id) return Response.json({ ok: false, error: 'invalid_record' }, { status: 400 });
+        const next = [...records.filter(item => item.id !== record.id), record];
+        await saveSettingWithBackup(env, id, next);
+        return Response.json({ ok: true, data: record });
+      }
+      if (request.method === 'PATCH') {
+        const body = await request.json();
+        if (!body?.id || !body?.data) return Response.json({ ok: false, error: 'invalid_record' }, { status: 400 });
+        const index = records.findIndex(item => item.id === body.id);
+        if (index < 0) return Response.json({ ok: false, error: 'not_found' }, { status: 404 });
+        const next = records.slice();
+        next[index] = { ...body.data, id: body.id };
+        await saveSettingWithBackup(env, id, next);
+        return Response.json({ ok: true, data: next[index] });
+      }
+      if (request.method === 'DELETE') {
+        const body = await request.json();
+        if (!body?.id) return Response.json({ ok: false, error: 'invalid_record' }, { status: 400 });
+        const next = records.filter(item => item.id !== body.id);
+        if (next.length === records.length) return Response.json({ ok: false, error: 'not_found' }, { status: 404 });
+        await saveSettingWithBackup(env, id, next);
         return Response.json({ ok: true });
       }
     }
@@ -236,7 +279,7 @@ export default {
           notes: String(body.notes || '').slice(0, 2000),
           updatedAt: new Date().toISOString().slice(0, 10)
         };
-        await saveSetting(env, 4, data);
+        await saveSettingWithBackup(env, 4, data);
         return Response.json({ ok: true, data });
       }
     }
